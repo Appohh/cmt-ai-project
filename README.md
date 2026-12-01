@@ -1,73 +1,43 @@
 # cmt-ai-project
 
-EAMT Conference Management Tool (CMT): React (Vite + TypeScript) frontend, FastAPI + SQLModel backend, MySQL 8.4 database (or optional local SQLite), and a pluggable AI engine for reviewer matching and topic tagging.
-
-## Key Features
-
-- **Role-based access control (RBAC):** `author`, `reviewer`, `organizer` (Chair), `admin`, and `guest` roles with Argon2 password hashing and JWT auth (including `jti` token revocation on logout).
-- **Double-blind peer review:** PDF magic-byte (`%PDF-`) and 10 MB size validation, automatic author/XMP metadata stripping (`pre_check.py`), strict reviewer IDOR isolation, pre-release review locking until `notification_deadline`, and author/co-author Conflict-of-Interest (COI) enforcement.
-- **Conference invitations:** Single-use, 7-day expiring invitation links (`/?invite=<token>`) stored as SHA-256 hashes.
-- **Pluggable AI Engine:** PII-free reviewer recommendations (requiring explicit human confirmation — never auto-assigned) and academic topic tag generation supporting `local` TF-IDF, `ollama`, `gemini`, and `openai` with automatic fallback to Local TF-IDF.
+Conference Management Tool (EAMT CMT): React + TypeScript frontend, FastAPI backend, MySQL 8.4 database (or optional SQLite), and pluggable AI reviewer matching & topic tags.
 
 ## Requirements
 
-- Docker Desktop (optional if you use SQLite via `DATABASE_URL`)
+- Docker Desktop *(optional if using SQLite via `DATABASE_URL`)*
 - Python 3.12+
-- Node.js 20+ (includes `npm`)
+- Node.js 20+
 
-## Getting Started
+## Getting started
 
-> **Reminder:** After every `git pull`, run `pip install -r requirements.txt` and `alembic upgrade head` in `backend/` (using the virtual environment).
+**1. Environment variables**
 
-### 1. Environment variables
-
-**macOS / Linux (bash):**
 ```bash
-cp .env.example .env
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
 ```
 
-**Windows (PowerShell):**
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
+Set your DB passwords and `SECRET_KEY` in `.env` (or uncomment `DATABASE_URL=sqlite:///./cmt_local.db` to run without Docker). Optionally set `AI_PROVIDER` (`local`, `ollama`, `gemini`, `openai`).
 
-Edit `.env` to set your values:
-- **Database:** `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` (or uncomment `DATABASE_URL=sqlite:///./cmt_local.db` to run locally without Docker).
-- **Auth & storage:** `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `UPLOAD_DIR` (defaults to `uploads` inside `backend/`).
-- **AI provider (optional):** `AI_PROVIDER` (`local` by default, or `ollama`, `gemini`, `openai`) and matching model/API key variables (`OLLAMA_*`, `GEMINI_*`, `OPENAI_*`).
-
-### 2. Database (MySQL via Docker)
+**2. Database**
 
 ```bash
 docker compose up -d
 ```
 
-Starts the `cmt-mysql` (MySQL 8.4) container on `127.0.0.1:3306`. Any SQL client such as [TablePlus](https://tableplus.com/) can connect to it.
+Starts MySQL 8.4 (`cmt-mysql`) on `127.0.0.1:3306`.
 
-### 3. Backend (`http://127.0.0.1:8000/docs`)
+**3. Backend** → http://127.0.0.1:8000/docs
 
-**macOS / Linux (bash):**
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate     # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 alembic upgrade head
 fastapi dev app/main.py
 ```
 
-**Windows (PowerShell):**
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\fastapi.exe dev app/main.py
-```
-
-### 4. Frontend (`http://localhost:5173`)
-
-In a new terminal:
+**4. Frontend** → http://localhost:5173 (in a new terminal)
 
 ```bash
 cd frontend
@@ -75,118 +45,71 @@ npm install
 npm run dev
 ```
 
-## AI Engine Configuration
+> After every `git pull`, run `pip install -r requirements.txt` and `alembic upgrade head` in `backend/` (venv active).
 
-All AI matching and topic-tag requests strip author/reviewer PII (sending only paper `title` + `abstract` and reviewer UUID + `expertise`). Chairs/Organizers and Admins can switch engines live in the UI (**Chair toolbar** or **Admin panel** via `GET`/`PATCH /ai/providers`).
+## AI engine
 
-| Provider | Mode | Default Configuration | Notes |
-|---|---|---|---|
-| **Local TF-IDF** | Built-in | `AI_PROVIDER=local` | Zero-config deterministic fallback (70% TF-IDF cosine + 30% term overlap) |
-| **Ollama** | On-premise LLM | `OLLAMA_BASE_URL=http://localhost:11434`, `OLLAMA_MODEL=llama3.2` | No data leaves your machine; live reachability checked via `/api/tags` |
-| **Google Gemini** | Cloud LLM | `GEMINI_API_KEY=...`, `GEMINI_MODEL=gemini-3-flash-preview` | Automatically falls back to `local` if unavailable or rate-limited |
-| **OpenAI-compatible** | Cloud / Custom | `OPENAI_API_KEY=...`, `OPENAI_BASE_URL=https://api.openai.com/v1`, `OPENAI_MODEL=gpt-4o-mini` | Backend adapter (configurable via `.env` or `PATCH /ai/providers`) |
+- **Providers:** `local` TF-IDF (zero-config default + automatic fallback), `ollama` (on-premise, default `llama3.2`), `gemini` (`gemini-3-flash-preview`), and `openai` (`gpt-4o-mini`).
+- **Configuration:** Set defaults in `.env` or switch live in the **Chair toolbar** / **Admin panel** (`GET`/`PATCH /ai/providers`).
+- **Privacy & control:** Only paper `title`/`abstract` and reviewer `expertise` are sent (no author/reviewer PII), and AI matches always require manual confirmation.
 
-## Test Data (Local / Demo Only)
+## Test data (local only)
 
-From `backend/` (with the database running and migrations applied):
+In `backend/` (venv active):
 
 ```bash
-# macOS / Linux (venv active)
 python -m app.seed
 ```
-```powershell
-# Windows (PowerShell)
-.\.venv\Scripts\python.exe -m app.seed
-```
 
-This seeds two conferences (`EAMT 2028` active and `EAMT 2027 (Released)`), 4 submissions with anonymized PDFs, 5 reviews, 2 invitations, and 9 demo accounts (all with password **`password`**):
+Seeded accounts (password: **`password`**):
+- `chair@example.com`, `organizer@example.com` (organizer)
+- `author@example.com` (author), `guest@example.com` (author, guest)
+- `reviewer@example.com`, `reviewer2@example.com`, `reviewer3@example.com` (reviewer)
+- `admin@example.com` (admin), `demo@eamt.org` (all roles)
+- Open demo invite token: `eamt-2028-demo-reviewer-invite` (`http://localhost:5173/?invite=eamt-2028-demo-reviewer-invite`)
 
-| Email | Roles |
-|---|---|
-| `chair@example.com` | `organizer` |
-| `organizer@example.com` | `organizer` |
-| `author@example.com` | `author` |
-| `reviewer@example.com` | `reviewer` |
-| `reviewer2@example.com` | `reviewer` |
-| `reviewer3@example.com` | `reviewer` |
-| `admin@example.com` | `admin` |
-| `guest@example.com` | `author`, `guest` |
-| `demo@eamt.org` | `author`, `reviewer`, `organizer`, `admin` |
+Reset and reseed (**deletes all data & uploaded PDFs**, run in `backend/` with venv active):
 
-- **Open demo reviewer invitation token:** `eamt-2028-demo-reviewer-invite` (direct link: `http://localhost:5173/?invite=eamt-2028-demo-reviewer-invite`).
-
-### Reset and reseed (deletes all data and uploaded demo PDFs)
-
-**macOS / Linux (bash, from `backend/` with venv active):**
 ```bash
-rm -f uploads/*.pdf
+rm -f uploads/*.pdf           # Windows PowerShell: Remove-Item -Force -ErrorAction SilentlyContinue uploads\*.pdf
 alembic downgrade base
 alembic upgrade head
 python -m app.seed
 ```
 
-**Windows (PowerShell, from `backend/`):**
-```powershell
-Remove-Item -Force -ErrorAction SilentlyContinue uploads\*.pdf
-.\.venv\Scripts\alembic.exe downgrade base
-.\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\python.exe -m app.seed
-```
+## Tests
 
-## Running Tests
-
-The repository includes 22 automated unit, security, and component/integration tests (matching `.github/workflows/tests.yml`), running against an isolated in-memory SQLite database.
-
-From the repository root:
+From the repository root (runs 22 unit, security, and integration tests against in-memory SQLite):
 
 ```bash
-pip install -r backend/requirements.txt pytest   # if pytest is not installed yet
-pytest -v
+pip install -r backend/requirements.txt pytest   # if pytest is not installed
+pytest -v                                      # or filter: -m unit / -m security / -m integration
 ```
 
-Filter by marker (`pytest.ini`):
-```bash
-pytest -m unit -v          # functional unit tests
-pytest -m security -v      # security-focused unit & integration tests
-pytest -m integration -v   # API & database component integration tests
-```
-
-## Project Structure
+## Structure
 
 ```text
-cmt-ai-project/
-├── backend/
-│   ├── alembic/              # database migrations
-│   └── app/
-│       ├── main.py           # FastAPI app entrypoint, CORS & router registration
-│       ├── seed.py           # local EAMT 2028 demo data seeder
-│       ├── core/             # config.py, database.py, logging.py, security.py
-│       ├── models/models.py  # SQLModel database tables
-│       ├── auth/             # registration, login, logout (jti revocation)
-│       ├── users/            # profile, password change, admin overview & roles
-│       ├── conferences/      # conferences, chair overview, committee & invitations
-│       ├── submissions/      # router, schemas, service, pre_check.py (PDF scrub)
-│       ├── reviews/          # assignments, COI checks, double-blind views & scores
-│       ├── notifications/    # invitation & editorial decision logging/notifications
-│       └── ai/               # router, schemas, service, providers.py
-├── frontend/src/             # React + TypeScript UI (Auth, Papers, Reviews, Chair, Admin, Profile)
-├── tests/                    # unit/, security/, integration/ pytest suites
-└── docs/                     # DBML database schema diagrams
+backend/app/
+├── main.py            # FastAPI app & router registration
+├── seed.py            # local EAMT 2028 demo data
+├── core/              # config, database, audit logging, security (Argon2, JWT, RBAC, PDF check)
+├── models/models.py   # SQLModel database tables
+├── auth/              # register, login, logout (JWT revocation)
+├── users/             # profile, password, admin user/role management
+├── conferences/       # conferences, chair overview, committee & invitations
+├── submissions/       # upload, edit, withdraw, PDF metadata scrub, decisions
+├── reviews/           # assignments, COI checks, double-blind views & scores
+├── notifications/     # invitation & decision notifications
+└── ai/                # matching, topic tags & providers (local, ollama, gemini, openai)
+frontend/              # React + TypeScript UI
+tests/                 # unit, security & integration tests
+docs/                  # DBML database schemas
 ```
 
-**Why return schemas instead of models?** A model (`Conference`, `User`) represents the database table with all columns. A schema (`ConferencePublic`, `UserPublic`) exposes only the fields permitted to leave the API so sensitive fields such as `password_hash` or author PII in double-blind endpoints never leak. Always set a schema as `response_model`.
+Always return public schemas (`ConferencePublic`) as `response_model` instead of raw SQLModel tables (`Conference`), so sensitive fields like `password_hash` or author PII never leak.
 
-## Changing the Database
+## Changing the database
 
-1. Add or edit a table in `backend/app/models/models.py`.
-2. In `backend/` (venv active), generate a migration:
-   ```bash
-   alembic revision --autogenerate -m "describe your change"
-   ```
-3. Review the generated file in `backend/alembic/versions/`.
-4. Apply it, then commit the model and migration together:
-   ```bash
-   alembic upgrade head
-   ```
-
-Never edit a migration that has already been pushed; create a new migration instead.
+1. Update `backend/app/models/models.py`.
+2. In `backend/` (venv active), run `alembic revision --autogenerate -m "describe change"`.
+3. Review the new file in `backend/alembic/versions/`, run `alembic upgrade head`, and commit both together. Never edit pushed migrations.
