@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / React
+node_modules/
+frontend/build/
+frontend/dist/
+
+# Environment & Secrets
+.env
+.env.local
+
+# Local SQLite & Uploaded Files
+*.db
+backend/uploads/
+
+# OS
+.DS_Store
+Thumbs.db
